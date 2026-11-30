@@ -24,8 +24,8 @@ if [ -s "$MARKER" ]; then
     fi
   done
 fi
-git -C "$SUBMODULE" apply -R --ignore-whitespace "$RIG_DIR/radio_stub.patch"
-git -C "$ESP32_REPO" apply -R "$RIG_DIR/r2p2-esp32.patch"
+git -C "$SUBMODULE" apply -R --ignore-whitespace "$RIG_DIR/${EVQ_RADIO_STUB:-radio_stub.patch}"
+git -C "$ESP32_REPO" apply -R "$RIG_DIR/${EVQ_R2P2_PATCH:-r2p2-esp32.patch}"
 # Only what apply.sh applied: a branch that carries the catch-up keeps it.
 if [ -f "$CATCHUP_MARKER" ]; then
   git -C "$ESP32_REPO" apply -R "$RIG_DIR/r2p2-esp32-catchup.patch"

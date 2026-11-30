@@ -96,6 +96,15 @@ rig_enqueue(const uint8_t *pkt, uint16_t len)
   picoruby_nimble_enqueue_event(pkt, len, false);
   return 0;
 }
+#elif defined(PICORUBY_QEMU_EVQ_VOID_PORT)
+/* port on the PR-head fixes: void, two arguments */
+extern void picoruby_nimble_enqueue_event(const uint8_t *pkt, uint16_t len);
+static int
+rig_enqueue(const uint8_t *pkt, uint16_t len)
+{
+  picoruby_nimble_enqueue_event(pkt, len);
+  return 0;
+}
 #else
 extern int picoruby_nimble_enqueue_event(const uint8_t *pkt, uint16_t len);
 static int

@@ -26,26 +26,29 @@ EXTRA_PATCHES=()
 # it neither compiles the VM pump nor sets femtoruby up for BLE, so the link
 # fails. r2p2-esp32.patch is cut against the caught-up tree. Once the branch
 # carries the catch-up itself, it is skipped here rather than applied twice.
+R2P2_PATCH="${EVQ_R2P2_PATCH:-r2p2-esp32.patch}"
 CATCHUP=0
-if git -C "$ESP32_REPO" apply --check "$RIG_DIR/r2p2-esp32-catchup.patch" 2>/dev/null; then
+if [ "${EVQ_CATCHUP:-auto}" = "0" ]; then
+  :
+elif git -C "$ESP32_REPO" apply --check "$RIG_DIR/r2p2-esp32-catchup.patch" 2>/dev/null; then
   CATCHUP=1
 elif ! git -C "$ESP32_REPO" apply -R --check "$RIG_DIR/r2p2-esp32-catchup.patch" 2>/dev/null; then
   echo "[qemu-ble-evq] r2p2-esp32-catchup.patch neither applies to nor is already in $ESP32_REPO" >&2
   exit 1
 fi
 
-git -C "$SUBMODULE" apply --check --ignore-whitespace "$RIG_DIR/radio_stub.patch"
+git -C "$SUBMODULE" apply --check --ignore-whitespace "$RIG_DIR/${EVQ_RADIO_STUB:-radio_stub.patch}"
 if [ "$CATCHUP" = 1 ]; then
   git -C "$ESP32_REPO" apply "$RIG_DIR/r2p2-esp32-catchup.patch"
 fi
-if ! git -C "$ESP32_REPO" apply --check "$RIG_DIR/r2p2-esp32.patch"; then
+if ! git -C "$ESP32_REPO" apply --check "$RIG_DIR/$R2P2_PATCH"; then
   if [ "$CATCHUP" = 1 ]; then
     git -C "$ESP32_REPO" apply -R "$RIG_DIR/r2p2-esp32-catchup.patch"
   fi
   exit 1
 fi
-git -C "$SUBMODULE" apply --ignore-whitespace "$RIG_DIR/radio_stub.patch"
-git -C "$ESP32_REPO" apply "$RIG_DIR/r2p2-esp32.patch"
+git -C "$SUBMODULE" apply --ignore-whitespace "$RIG_DIR/${EVQ_RADIO_STUB:-radio_stub.patch}"
+git -C "$ESP32_REPO" apply "$RIG_DIR/$R2P2_PATCH"
 for p in "${EXTRA_PATCHES[@]}"; do
   git -C "$SUBMODULE" apply "$RIG_DIR/$p"
 done

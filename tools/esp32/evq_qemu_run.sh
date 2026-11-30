@@ -50,6 +50,9 @@ PORT_HEADER="components/picoruby-esp32/picoruby/mrbgems/picoruby-ble/ports/esp32
 if grep -q coalesce_adv "$PORT_HEADER" 2>/dev/null; then
   export PICORUBY_QEMU_EVQ_OLD_PORT=1
   echo "== port under test: ring of 32 slots (3-argument enqueue) =="
+elif grep -q '^void picoruby_nimble_enqueue_event(const uint8_t \*pkt, uint16_t len);' "$PORT_HEADER" 2>/dev/null; then
+  export PICORUBY_QEMU_EVQ_VOID_PORT=1
+  echo "== port under test: slot ring (2-argument void enqueue) =="
 else
   echo "== port under test: byte rings =="
 fi
