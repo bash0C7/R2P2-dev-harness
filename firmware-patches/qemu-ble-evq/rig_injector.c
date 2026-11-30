@@ -116,7 +116,14 @@ rig_enqueue(const uint8_t *pkt, uint16_t len)
 extern void rig_stub_install_npl(void);
 /* absent from the ports that predate the advertising callout */
 extern void picoruby_ble_peripheral_rearm_init(void) __attribute__((weak));
+#ifdef PICORUBY_QEMU_EVQ_VOID_PORT
+/* that port keeps the connection a write came from with the write */
+extern int picoruby_nimble_enqueue_write(uint16_t conn, uint16_t ruby_handle, const uint8_t *data, uint16_t len);
+#define rig_enqueue_write(h, d, l) picoruby_nimble_enqueue_write(0, (h), (d), (l))
+#else
 extern int picoruby_nimble_enqueue_write(uint16_t ruby_handle, const uint8_t *data, uint16_t len);
+#define rig_enqueue_write(h, d, l) picoruby_nimble_enqueue_write((h), (d), (l))
+#endif
 /* absent from the ports that do not keep a row per write handle */
 extern int picoruby_nimble_set_write_handles(const uint16_t *handles, size_t count) __attribute__((weak));
 
@@ -503,10 +510,10 @@ rig_task(void *arg)
 
   rig_fault_write = 1;
   printf("[rig] write enq A\n");
-  picoruby_nimble_enqueue_write(0x42, (const uint8_t *)"A", 1);
+  rig_enqueue_write(0x42, (const uint8_t *)"A", 1);
   vTaskDelay(pdMS_TO_TICKS(500));
   printf("[rig] write enq B\n");
-  picoruby_nimble_enqueue_write(0x42, (const uint8_t *)"B", 1);
+  rig_enqueue_write(0x42, (const uint8_t *)"B", 1);
   vTaskDelay(pdMS_TO_TICKS(500));
 
   for (int seq = 1; seq <= 20; seq++) {
@@ -522,7 +529,7 @@ rig_task(void *arg)
   for (int i = 0; i < 20; i++) {
     char tin[12];
     int n = snprintf(tin, sizeof(tin), "%lu", (unsigned long)(esp_timer_get_time() / 1000));
-    picoruby_nimble_enqueue_write(0x44, (const uint8_t *)tin, (uint16_t)n);
+    rig_enqueue_write(0x44, (const uint8_t *)tin, (uint16_t)n);
     vTaskDelay(pdMS_TO_TICKS(100));
   }
   printf("[rig] wlat done n=20\n");
@@ -534,12 +541,12 @@ rig_task(void *arg)
   int probes = 0;
   uint32_t begin_ms = (uint32_t)(esp_timer_get_time() / 1000);
   for (int i = 0; i < FLOOD_COUNT; i++) {
-    if (picoruby_nimble_enqueue_write(FLOOD_HANDLE, flood_payload, sizeof(flood_payload)) != 0) rejected++;
+    if (rig_enqueue_write(FLOOD_HANDLE, flood_payload, sizeof(flood_payload)) != 0) rejected++;
     if (i % FLOOD_PROBE_EVERY == FLOOD_PROBE_EVERY / 2) {
       /* a write to a second handle while the first is saturated: it must not wait for the flood */
       char tin[12];
       int n = snprintf(tin, sizeof(tin), "%lu", (unsigned long)(esp_timer_get_time() / 1000));
-      if (picoruby_nimble_enqueue_write(WLAT_HANDLE, (const uint8_t *)tin, (uint16_t)n) == 0) probes++;
+      if (rig_enqueue_write(WLAT_HANDLE, (const uint8_t *)tin, (uint16_t)n) == 0) probes++;
     }
     vTaskDelay(pdMS_TO_TICKS(FLOOD_SPACING_MS));
   }
