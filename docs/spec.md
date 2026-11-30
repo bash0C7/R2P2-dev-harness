@@ -167,7 +167,7 @@ upstream の build_config を `load` して、そこへ `conf.gem gemdir:` を�
 | `rake test` | 上の2つ。**board 無しで確かめられるのはここまで** | 実装済み |
 | `rake clean` | build 生成物を捨てる (vendor は残す) | 実装済み |
 | `rake <target>:setup` | そのターゲットにだけ要る重い submodule を取る | rp2040 実装済み |
-| `rake <target>:build` | firmware / 実行ファイルを作る | rp2040 実装済み。ビルドは通る。compiler の submodule は固定 (§6) |
+| `rake <target>:build` | firmware / 実行ファイルを作る | rp2040 実装済み。ビルドは通る。compiler の heap 消費は §6 |
 | `rake <target>:stamp` | 前回の build が今の入力に対してまだ有効か | rp2040 実装済み |
 | `rake <target>:flash` | 実機へ焼く (§6) | rp2040 実装済み。**Pico 2 W 実機で BOOTSEL 押下なしに通した**。BOOTSEL は patch 無し firmware の時だけ人間 |
 | `rake <target>:upload[src,dst]` | `.rb` を mrbc で `.mrb` にして board へ転送する (`HARNESS_SEND_RB=1` でソースのまま。§9) | rp2040 実装済み。Pico 2 W 実機で `.rb` → `.mrb` → 実行まで通した。esp32 も実装済み |
@@ -180,11 +180,11 @@ Mac は USB 機器になる側ではなく、**相手役と開発機**として�
 
 環境変数は `PICORUBY_REPO` / `PICORUBY_REF` (取得元と ref) と `SKIP_BUILD`
 (`test:host` で再 build を飛ばす)。**ただし `SKIP_BUILD` は無条件の skip ではない。**
-`vendor/picoruby/build/host/` は upstream 自身の rake タスク (`vendor/picoruby` の中で
+`vendor/picoruby/build/picoruby-test/` は upstream 自身の rake タスク (`vendor/picoruby` の中で
 直接叩く `rake test:gems:picoruby[...]` など) とも共有される場所で、そちらは自分専用の
 build_config で作り直すことがある。`test:host` は毎回、今の
 `vendor/picoruby` の SHA・`build_config/host-test.rb`・ハーネスの gem の内容から
-stamp を計算し、`build/host/` の中身と食い違っていれば `SKIP_BUILD` が立っていても
+stamp を計算し、`build/picoruby-test/` の中身と食い違っていれば `SKIP_BUILD` が立っていても
 作り直す (`rakelib/test.rake` の `ensure_host_vm_current!`)。rp2040 firmware 側の
 stamp (下記) と同じ考え方。
 
@@ -223,7 +223,7 @@ upstream の `picoruby-usb-cdc-midi/test/midi_output_test.rb` が
 
 runner は本 repo が持つ (§3 の代償)。といっても upstream の `Picotest::Runner` を
 そのまま require して使えるので、持つのは「`build_config/host-test.rb` で host VM を
-建てて、gem ごとに Runner を回す」処理と、`build/host/` が今の入力に対して
+建てて、gem ごとに Runner を回す」処理と、`build/picoruby-test/` が今の入力に対して
 まだ有効かを見る stamp guard (上記 §4)。`collect_gems` の代わりは要らない。
 
 **`gems/*/mrbgem.rake` は ASCII だけにする。** `rakelib/test.rake` の
@@ -237,10 +237,10 @@ gem の `mrbgem.rake` に日本語コメントが混ざっているだけで `ra
 `mrbgem.rake` は既存の慣習通り英語のみに保つ (`mrblib/` 側の日本語コメントは対象外)。
 
 **`vendor/picoruby` の中で upstream 自身の rake タスクを直接叩くと、
-`build/host/` を取り合う。** `rake test:host` は `build_config/host-test.rb`
-(このharnessの gem 入り) で `vendor/picoruby/build/host/` を建てる。upstream 自身の
+`build/picoruby-test/` を取り合う。** `rake test:host` は `build_config/host-test.rb`
+(このharnessの gem 入り) で `vendor/picoruby/build/picoruby-test/` を建てる。upstream 自身の
 `rake test:gems:picoruby[<gem>]` のような、`vendor/picoruby` の中で直接動かすタスクは
-**自分専用の一時 build_config で同じ `build/host/` を `rake clean` してから作り直す**
+**自分専用の一時 build_config で同じ `build/picoruby-test/` を `rake clean` してから作り直す**
 ことがあり、このharnessの gem を含まない別物の VM に静かに差し替わる
 (`picoruby-dfu` の依存を検証したときに実際に踏んだ。詳細:
 docs/research/picoruby-ble-dfu-survey.md)。**§4 の stamp guard がこれを自動で
@@ -334,27 +334,15 @@ wedge した board (CDC は列挙されるが無音) には命令が届かない
 flash は BOOTSEL 押下なしで約40秒、焼き直し後に `$>` プロンプトが返る。
 Claude Code の Bash tool から、sandbox を外さずに picotool と serial に触れた。
 
-### compiler の submodule を固定する
+### compiler の heap 消費
 
-picoruby `4fe6e254` ("upgrade submodules") 以降の `mrbgems/mruby-compiler` は Prism の arena allocator を持ち、
-compiler context ごとに 64KB を `mrb_malloc` する (`MRC_PRISM_ARENA_BLOCK`、固定値)。
-起動時の context は VM の全期間生きる。heap 396KB の Pico 2 W では
+起動時の compiler context は VM の全期間生きる。heap 396KB の Pico 2 W では、compiler の確保が大きいと
 `Loading /etc/init.d/r2p2...` で毎 boot 止まり、CDC は列挙されたまま open が返らなくなる。
-同じ board・同じ FS で、次の3つだけを1つ前の pin に戻すと shell まで約1秒で上がる:
 
-| submodule | 固定する pin | upstream master の pin |
-|---|---|---|
-| `mrbgems/picoruby-mruby/lib/mruby` | `b05a7bfd` | `fbcb3dce` |
-| `mrbgems/mruby-compiler` | `db0aea5c` | `6d88acf1` |
-| `mrbgems/mruby-bin-mrbc` | `fa77fbde` | `6210c2c0` |
-
-`Rakefile` の `SUBMODULE_PINS` に持ち、`rake setup` / `refresh` が submodule を取るたびに checkout し直す。
-pin は firmware の stamp に入り、stamp が変わると `build/host` (`bin/mrbc` が居る) も作り直す。
-3つは同期して動くので混ぜない。
-
-外す条件: mruby `5a7aa02a1` が `MRC_PRISM_ARENA_BLOCK` を `#ifndef` で上書き可能にした
-(`picoruby/mruby-compiler2` では `beb0107` から)。picoruby の `mrbgems/mruby-compiler` の pin がそれを含んだら、
-固定を外し、`build_config/rp2040-pico2_w.rb` で `MRC_PRISM_ARENA_BLOCK=4096` を define する。
+compiler (`mrbgems/mruby-compiler`) の submodule は upstream picoruby の pin をそのまま使う。
+その Prism は arena の block を `PM_ARENA_INITIAL_SIZE` から始め、8 block ごとに倍にする (`lib/prism/src/arena.c`)。
+upstream の `build_config/r2p2-picoruby-pico2_w.rb` が `PM_ARENA_INITIAL_SIZE=2048` を define し、harness はそれを load する。
+起動時に上の症状が出たら、`build_config/rp2040-pico2_w.rb` で upstream の define を置き換えて小さくする。
 
 ### 取り込むときに落とさない知見
 
@@ -404,8 +392,8 @@ pin は firmware の stamp に入り、stamp が変わると `build/host` (`bin/
   Ctrl-C せずそのまま動かし続ける — 20 秒の盲目待ちも自動 Ctrl-C も過去の挙動。
   判定できなかった (unknown) 場合だけ、以前どおり最大20秒待ってから Ctrl-C で確かめる。
   止めた app は USB の挿し直しか reboot でまた起動する
-- **firmware の CMake は `<picoruby>/bin/mrbc` で mrblib を compile する。** それを置くのはホスト VM の build なので、
-  空の vendor では `rp2040:build` が先に建てる
+- **firmware の CMake は `build/r2p2-picoruby-pico2_w/bin/mrbc` で mrblib を compile する。** upstream の r2p2 build が
+  `build/mrbc/` の mrbc を建て、そこへ symlink を張る
 - **マスストレージはマウントされない。** ファイル転送は PicoModem のみ
 - `stackchan-picoruby` の `Deploy::Picomodem.upload` をそのまま呼んではいけない。
   RP2350 は DTR/RTS でリセットされないので起動バナー待ちでタイムアウトする
@@ -644,7 +632,7 @@ clone 先に依存してややこしいので配下に移した（2026-10-17）�
   ソースのまま送る。mrbcが無い/compileが失敗した時は`.rb`に戻さず、理由を出して落ちる。
   使うmrbcは firmware を build した picoruby のもの（VMの版が板と合う必要がある）: ESP32は
   `R2P2-ESP32/components/picoruby-esp32/picoruby/build/host/bin/mrbc`、Pico 2 Wは
-  `vendor/picoruby/bin/mrbc`。`MRBC=`で差し替えられる。DualKeyでの実測はconcurrency-r1-ff
+  `vendor/picoruby/build/r2p2-picoruby-pico2_w/bin/mrbc`。`MRBC=`で差し替えられる。DualKeyでの実測はconcurrency-r1-ff
   session（`.mrb`を直接送る別scriptでの実測）。Pico 2 Wは`rake rp2040:run`で`.rb`→`.mrb`→実行まで実機で通した。
   `rake esp32:run`もDualKey実機で`.rb`→`.mrb`→転送→実行まで通した（出力`hello from mrb 3`）。
   板に戻らない`/home/app.mrb`が残っている場合の復旧は[faq.md](faq.md)

@@ -30,8 +30,12 @@ namespace :test do
   end
 end
 
+def host_test_build_dir
+  File.join(PICORUBY_SRC, "build", "picoruby-test")
+end
+
 def host_vm_path
-  File.join(PICORUBY_SRC, "build", "host", "bin", "picoruby")
+  File.join(host_test_build_dir, "bin", "picoruby")
 end
 
 def picotest_path
@@ -52,11 +56,11 @@ def build_host_vm
   vendor_rake(env, "all")
 end
 
-# `vendor/picoruby/build/host/` は vendor/picoruby の中の共有ディレクトリ。
+# `vendor/picoruby/build/picoruby-test/` は vendor/picoruby の中の共有ディレクトリ。
 # `vendor/picoruby` の中で upstream 自身の rake タスクを直接叩くと
 # (例: `rake test:gems:picoruby[<gem>]` で依存を検証するときなど)、
 # そちらは自分専用の一時 build_config で `rake clean` してから同じ
-# `build/host/` を作り直すことがあり、このharnessの gem を含まない別物の VM に
+# `build/picoruby-test/` を作り直すことがあり、このharnessの gem を含まない別物の VM に
 # 静かに差し替わる。`SKIP_BUILD=1` は「テストだけ直したので rebuild を省きたい」
 # という意思表示であって、外部要因での差し替えまで黙って信用してよいという
 # 意味ではないので、rp2040.rake の firmware_stamp と同じ考え方で
@@ -73,7 +77,7 @@ HOST_TEST_INPUT_GLOBS = %w[
 def host_test_stamp
   sha = File.directory?(File.join(PICORUBY_SRC, ".git")) ? `git -C #{PICORUBY_SRC.shellescape} rev-parse HEAD`.strip : ""
   inputs = [sha]
-  SUBMODULE_PINS.each_key do |path|
+  HOST_SUBMODULES.each do |path|
     inputs << `git -C #{File.join(PICORUBY_SRC, path).shellescape} rev-parse HEAD 2>/dev/null`.strip
   end
   inputs << Digest::SHA256.file(host_test_config).hexdigest
@@ -91,7 +95,7 @@ def host_test_stamp
 end
 
 def host_test_stamp_path
-  File.join(PICORUBY_SRC, "build", "host", ".harness-test-stamp")
+  File.join(host_test_build_dir, ".harness-test-stamp")
 end
 
 def ensure_host_vm_current!
@@ -101,8 +105,8 @@ def ensure_host_vm_current!
 
   if ENV["SKIP_BUILD"]
     return if current == want && File.executable?(host_vm_path)
-    puts "build/host stamp mismatch despite SKIP_BUILD (something else rebuilt " \
-         "vendor/picoruby/build/host/ since the last rake test:host run) — rebuilding anyway"
+    puts "build/picoruby-test stamp mismatch despite SKIP_BUILD (something else rebuilt " \
+         "vendor/picoruby/build/picoruby-test/ since the last rake test:host run) — rebuilding anyway"
   end
 
   build_host_vm
@@ -124,7 +128,7 @@ namespace :test do
   desc "Compile every example with picoruby's own compiler (catches parser-level typos)"
   task :examples do
     require_vendor!
-    mrbc = File.join(PICORUBY_SRC, "build", "host", "bin", "mrbc")
+    mrbc = File.join(host_test_build_dir, "bin", "mrbc")
     unless File.executable?(mrbc)
       raise "mrbc is not built yet. Run `rake test:host` first (it builds the host tools)."
     end

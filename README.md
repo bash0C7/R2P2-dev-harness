@@ -65,8 +65,6 @@ rake rp2040:reboot
   Ctrl-C で app を止めてから shell を使う。`flash` / `reboot` の直後は
   `tools/pico2w/boot_state.rb` が起動状態を読み、app が上がっていればそのまま動かし続ける。
   Ctrl-C で止めた app の `teardown` は走らない ([docs/spec.md](docs/spec.md) §2)
-- picoruby の compiler 3つは `Rakefile` の `SUBMODULE_PINS` に固定している。
-  upstream の pin では Pico 2 W が起動時に固まる ([docs/spec.md](docs/spec.md) §6)
 
 ESP32 (M5Stack Chain DualKey、Mac に USB で接続)。firmware の build と flash は
 `rake esp32:setup` が `vendor/R2P2-ESP32` に clone する `bash0C7/R2P2-ESP32` の rake に委ねる
