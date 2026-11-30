@@ -65,9 +65,8 @@ index eca259a..b646d7f 100644
    conf.cc.defines << 'PM_ARENA_INITIAL_SIZE=2048'
    conf.cc.defines << 'PM_CONSTANT_POOL_MIN_CAPACITY=128'
    conf.cc.defines << 'USE_WIFI' if ENV['USE_WIFI']
--  conf.cc.defines << 'MAX_SYMBOLS_COUNT=2000' if ENV['USE_BLE']
 +  conf.cc.defines << 'PICORUBY_QEMU_EVQ_RIG' if ENV['PICORUBY_QEMU_EVQ_RIG']
-+  conf.cc.defines << 'MAX_SYMBOLS_COUNT=2000' if ENV['USE_BLE'] && !ENV['PICORUBY_QEMU_EVQ_RIG']
+   conf.cc.defines << 'MAX_SYMBOLS_COUNT=2000' if ENV['USE_BLE']
  
    conf.femtoruby(alloc_libc: false)
    conf.gembox 'minimum'
