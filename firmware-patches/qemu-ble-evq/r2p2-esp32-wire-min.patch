@@ -1,0 +1,70 @@
+diff --git a/components/picoruby-esp32/CMakeLists.txt b/components/picoruby-esp32/CMakeLists.txt
+index 48b7b48e..34a50c6c 100644
+--- a/components/picoruby-esp32/CMakeLists.txt
++++ b/components/picoruby-esp32/CMakeLists.txt
+@@ -63,6 +63,31 @@ if(DEFINED ENV{PICORB_TASK_STACK_SIZE})
+   list(APPEND ADDITIONAL_DEFINITIONS -DPICORB_TASK_STACK_SIZE=$ENV{PICORB_TASK_STACK_SIZE})
+ endif()
+ 
++# picoruby PR #427 event-path rig (R2P2-dev-harness overlay; never committed)
++if(DEFINED ENV{PICORUBY_QEMU_EVQ_RIG})
++  list(APPEND ADDITIONAL_DEFINITIONS -DPICORUBY_QEMU_EVQ_RIG)
++  list(APPEND ADDITIONAL_INCLUDE_DIRS ${COMPONENT_DIR}/picoruby/mrbgems/picoruby-ble/ports/esp32)
++  foreach(fn ble_gap_adv_stop ble_gap_adv_set_data ble_gap_adv_start ble_gap_adv_active ble_gap_terminate ble_gap_conn_active ble_gap_conn_cancel ble_gap_disc ble_gap_disc_cancel ble_gap_disc_active ble_gap_connect ble_gap_conn_find ble_hs_id_copy_addr ble_hs_util_ensure_addr ble_hs_id_infer_auto nimble_port_get_dflt_eventq)
++    list(APPEND ADDITIONAL_DEFINITIONS -D${fn}=rig_${fn})
++  endforeach()
++endif()
++
++if(DEFINED ENV{PICORUBY_QEMU_EVQ_FLOOD})
++  list(APPEND ADDITIONAL_DEFINITIONS -DPICORUBY_QEMU_EVQ_FLOOD)
++endif()
++
++if(DEFINED ENV{PICORUBY_QEMU_EVQ_FLOOD_SPACING_MS})
++  list(APPEND ADDITIONAL_DEFINITIONS -DFLOOD_SPACING_MS=$ENV{PICORUBY_QEMU_EVQ_FLOOD_SPACING_MS})
++endif()
++
++if(DEFINED ENV{PICORUBY_QEMU_EVQ_OLD_PORT})
++  list(APPEND ADDITIONAL_DEFINITIONS -DPICORUBY_QEMU_EVQ_OLD_PORT)
++endif()
++
++if(DEFINED ENV{PICORUBY_QEMU_EVQ_VOID_PORT})
++  list(APPEND ADDITIONAL_DEFINITIONS -DPICORUBY_QEMU_EVQ_VOID_PORT)
++endif()
++
+ set(PICORUBY_DIR ${COMPONENT_DIR}/picoruby)
+ set(LIBMRUBY_FILE ${PICORUBY_DIR}/build/${LIBMRUBY_PATH}/lib/libmruby.a)
+ 
+@@ -108,6 +133,9 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+   # Reconfigure when the gem list may have changed.
+   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${MRUBY_CONFIG_STRING})
+ endif()
++if(DEFINED ENV{PICORUBY_QEMU_EVQ_RIG})
++  list(APPEND PORT_SRCS ${COMPONENT_DIR}/rig_injector.c ${COMPONENT_DIR}/rig_nimble_stubs.c)
++endif()
+ 
+ idf_component_register(
+   SRCS
+diff --git a/components/picoruby-esp32/build_config/xtensa-esp-femtoruby.rb b/components/picoruby-esp32/build_config/xtensa-esp-femtoruby.rb
+index eca259a6..49e17bf7 100644
+--- a/components/picoruby-esp32/build_config/xtensa-esp-femtoruby.rb
++++ b/components/picoruby-esp32/build_config/xtensa-esp-femtoruby.rb
+@@ -24,6 +24,7 @@ MRuby::CrossBuild.new('esp32-femtoruby') do |conf|
+   conf.cc.defines << 'PM_ARENA_INITIAL_SIZE=2048'
+   conf.cc.defines << 'PM_CONSTANT_POOL_MIN_CAPACITY=128'
+   conf.cc.defines << 'USE_WIFI' if ENV['USE_WIFI']
++  conf.cc.defines << 'PICORUBY_QEMU_EVQ_RIG' if ENV['PICORUBY_QEMU_EVQ_RIG']
+
+   conf.femtoruby(alloc_libc: false)
+   conf.gembox 'minimum'
+diff --git a/components/picoruby-esp32/build_config/xtensa-esp-picoruby.rb b/components/picoruby-esp32/build_config/xtensa-esp-picoruby.rb
+index b374e910..16339ade 100644
+--- a/components/picoruby-esp32/build_config/xtensa-esp-picoruby.rb
++++ b/components/picoruby-esp32/build_config/xtensa-esp-picoruby.rb
+@@ -29,6 +29,7 @@ MRuby::CrossBuild.new('esp32-picoruby') do |conf|
+   conf.cc.defines << 'PM_ARENA_INITIAL_SIZE=2048'
+   conf.cc.defines << 'PM_CONSTANT_POOL_MIN_CAPACITY=128'
+   conf.cc.defines << 'USE_WIFI' if ENV['USE_WIFI']
++  conf.cc.defines << 'PICORUBY_QEMU_EVQ_RIG' if ENV['PICORUBY_QEMU_EVQ_RIG']
+ 
+   if ENV['PICORB_DEBUG']
+     conf.cc.defines << 'ESTALLOC_DEBUG'
