@@ -127,18 +127,31 @@ flood_short_log = <<~LOG
 LOG
 raise "expect fail: 450 + 0 != 500" if EvqVerdict.judge_flood(flood_short_log).pass
 
-line = "handle 67 holds 16 values Ruby has not popped; refusing newer writes to it until Ruby pops"
+def full_line(total)
+  "W (#{22000 + total}) prb_ble_evq: write queue full (depth=16), dropping; total dropped=#{total}\n"
+end
 cont_ok = "[rig] flood done n=500 rejected=0\n[rigapp] flood received=500 bytes=64000\n"
 raise "expect explained pass with nothing rejected" unless EvqVerdict.judge_flood_explained(cont_ok).pass
-raise "expect explained fail: a line without a rejection" if EvqVerdict.judge_flood_explained(line + "\n" + cont_ok).pass
-cont_rej = "#{line}\n[rig] flood done n=500 rejected=12\n[rigapp] flood received=488 bytes=62464\n"
-raise "expect explained pass: 12 rejections with the per-handle line" unless EvqVerdict.judge_flood_explained(cont_rej).pass
-raise "expect explained fail: rejections without the line" if EvqVerdict.judge_flood_explained(cont_rej.sub(line, "")).pass
+raise "expect explained pass: a refused probe logs a line while no flood write was rejected" unless EvqVerdict.judge_flood_explained(full_line(1) + cont_ok).pass
+cont_rej = (1..12).map { |n| full_line(n) }.join + "[rig] flood done n=500 rejected=12\n[rigapp] flood received=488 bytes=62464\n"
+r = EvqVerdict.judge_flood_explained(cont_rej)
+raise "expect explained pass: 12 rejections with lines 1..12, got: #{r.message}" unless r.pass
+raise "expect the last total in the message" unless r.message.include?("last total dropped=12")
+more = (1..15).map { |n| full_line(n) }.join + "[rig] flood done n=500 rejected=12\n[rigapp] flood received=488 bytes=62464\n"
+raise "expect explained pass: lines for refused probes beyond the 12 flood rejections" unless EvqVerdict.judge_flood_explained(more).pass
+no_lines = "[rig] flood done n=500 rejected=12\n[rigapp] flood received=488 bytes=62464\n"
+raise "expect explained fail: rejections without a line" if EvqVerdict.judge_flood_explained(no_lines).pass
+few = (1..5).map { |n| full_line(n) }.join + no_lines
+raise "expect explained fail: 5 lines for 12 rejections" if EvqVerdict.judge_flood_explained(few).pass
+gap = (1..12).map { |n| full_line(n == 8 ? 9 : n) }.join + no_lines
+raise "expect explained fail: the counter skips 8" if EvqVerdict.judge_flood_explained(gap).pass
+dup = (1..12).map { |n| full_line(n == 8 ? 7 : n) }.join + no_lines
+raise "expect explained fail: the counter repeats 7" if EvqVerdict.judge_flood_explained(dup).pass
 raise "expect explained fail: accounting" if EvqVerdict.judge_flood_explained(cont_rej.sub("488", "480")).pass
 raise "expect explained fail: max_rejected" if EvqVerdict.judge_flood_explained(cont_rej, max_rejected: 0).pass
 
-split_line = "handle 67 holds 16 values Ruby has not popped; refusing newer writes to it until Ruby pops"
-split_log = "[rig] flood done n=500 rejected=12\n[rigapp] flood receivedW (1500) prb_ble_evq: #{split_line}\n=488 bytes=62464\n"
+port_line = full_line(1).chomp
+split_log = "[rig] flood done n=500 rejected=1\n[rigapp] flood receivedW (1500) prb_ble_evq: #{port_line.sub(/\AW \(\d+\) prb_ble_evq: /, '')}\n=499 bytes=63872\n"
 raise "expect the fixture to contain the split" unless split_log.include?("receivedW (1500)")
 raise "expect explained pass with a port line inside a Ruby line, got: #{EvqVerdict.judge_flood_explained(split_log).message}" unless EvqVerdict.judge_flood_explained(split_log).pass
 

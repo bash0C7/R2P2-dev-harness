@@ -56,7 +56,7 @@ namespace :esp32 do
     puts "[esp32:evq_green] PASS: #{result.message}"
   end
 
-  desc "Write-flood rig, 2 ms burst, Ruby pops every loop, expecting PASS: received + rejected == sent, no crash, and every rejection explained by a 'handle N holds M values ... refusing newer writes' log line (no such line when nothing is rejected)"
+  desc "Write-flood rig, 2 ms burst, Ruby pops every loop, expecting PASS: received + rejected == sent, no crash, and every rejection explained by the port's 'write queue full ... total dropped=N' lines (one per refusal, counting 1..n, n at least the rejections)"
   task :evq_flood_green do
     ENV["EVQ_FLOOD"] = "1"
     ENV["EVQ_FLOOD_SPACING_MS"] ||= "2"

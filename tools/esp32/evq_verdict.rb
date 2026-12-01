@@ -91,11 +91,14 @@ module EvqVerdict
     end
   end
 
-  HANDLE_REFUSED = /handle (\d+) holds (\d+) values Ruby has not popped; refusing newer writes/
+  WRITE_QUEUE_FULL = /write queue full \(depth=\d+\), dropping; total dropped=(\d+)/
 
-  # Flood whose rejections must be explained: every rejection is explained by the
-  # port's 'handle N holds M values ... refusing newer writes' log line, and with nothing
-  # rejected there is no such line. judge_flood still does the crash and accounting checks.
+  # Flood whose rejections must be explained by the port's own log: picoruby_nimble_enqueue_write
+  # refuses a write for a full queue with one 'write queue full ... total dropped=N' line per
+  # refusal, N being a counter that starts at 0 and grows by 1 each time. So the lines of a run
+  # read 1, 2, ... n, and n is at least the rejections the injector counted: the injector
+  # counts only refused flood writes, while refused probes and earlier writes add lines too.
+  # judge_flood still does the crash and accounting checks.
   # The port logs from the injector task while Ruby prints on the same UART, which can
   # push a whole port line into the middle of a Ruby line. Put the Ruby line back together:
   # "[rigapp] wlat<port line>\n tin=1 t=2" becomes "<port line>\n[rigapp] wlat tin=1 t=2".
@@ -109,12 +112,13 @@ module EvqVerdict
     return result unless result.pass
 
     rejected = FLOOD_DONE.match(log)[2].to_i
-    lines = log.scan(HANDLE_REFUSED)
+    totals = log.scan(WRITE_QUEUE_FULL).flatten.map(&:to_i)
     problems = []
-    problems << "#{rejected} writes rejected and no 'handle N holds M values' line in the log" if rejected.positive? && lines.empty?
-    problems << "#{lines.size} 'handle N holds M values' lines in the log with nothing rejected" if rejected.zero? && !lines.empty?
-    problems << "#{lines.size} 'handle N holds M values' lines, expected at most one" if lines.size > 1
-    verdict(problems, "#{result.message}, per-handle lines=#{lines.size}")
+    problems << "#{rejected} writes rejected and no 'write queue full' line in the log" if rejected.positive? && totals.empty?
+    skipped = totals.each_with_index.find { |total, i| total != i + 1 }
+    problems << "'write queue full' lines do not count 1..#{totals.size}: line #{skipped[1] + 1} says total dropped=#{skipped[0]}" if skipped
+    problems << "last total dropped=#{totals.last.to_i} is below the #{rejected} rejected writes" if totals.size < rejected
+    verdict(problems, "#{result.message}, last total dropped=#{totals.last.to_i}")
   end
 
   def verdict(problems, summary)
