@@ -1,8 +1,8 @@
 diff --git a/components/picoruby-esp32/CMakeLists.txt b/components/picoruby-esp32/CMakeLists.txt
-index 48b7b48..b8ecec5 100644
+index 48b7b48e..34a50c6c 100644
 --- a/components/picoruby-esp32/CMakeLists.txt
 +++ b/components/picoruby-esp32/CMakeLists.txt
-@@ -63,6 +63,44 @@ if(DEFINED ENV{PICORB_TASK_STACK_SIZE})
+@@ -63,6 +63,31 @@ if(DEFINED ENV{PICORB_TASK_STACK_SIZE})
    list(APPEND ADDITIONAL_DEFINITIONS -DPICORB_TASK_STACK_SIZE=$ENV{PICORB_TASK_STACK_SIZE})
  endif()
  
@@ -23,19 +23,6 @@ index 48b7b48..b8ecec5 100644
 +  list(APPEND ADDITIONAL_DEFINITIONS -DFLOOD_SPACING_MS=$ENV{PICORUBY_QEMU_EVQ_FLOOD_SPACING_MS})
 +endif()
 +
-+if(DEFINED ENV{PICORUBY_QEMU_EVQ_LIMITS})
-+  list(APPEND ADDITIONAL_DEFINITIONS -DPICORUBY_QEMU_EVQ_LIMITS)
-+  list(APPEND ADDITIONAL_DEFINITIONS -DPICORUBY_BLE_EVQ_BYTES=1024)
-+endif()
-+
-+if(DEFINED ENV{PICORUBY_QEMU_EVQ_POWER})
-+  list(APPEND ADDITIONAL_DEFINITIONS -DPICORUBY_QEMU_EVQ_POWER)
-+endif()
-+
-+if(DEFINED ENV{PICORUBY_QEMU_EVQ_RESYNC})
-+  list(APPEND ADDITIONAL_DEFINITIONS -DPICORUBY_QEMU_EVQ_RESYNC)
-+endif()
-+
 +if(DEFINED ENV{PICORUBY_QEMU_EVQ_OLD_PORT})
 +  list(APPEND ADDITIONAL_DEFINITIONS -DPICORUBY_QEMU_EVQ_OLD_PORT)
 +endif()
@@ -47,7 +34,7 @@ index 48b7b48..b8ecec5 100644
  set(PICORUBY_DIR ${COMPONENT_DIR}/picoruby)
  set(LIBMRUBY_FILE ${PICORUBY_DIR}/build/${LIBMRUBY_PATH}/lib/libmruby.a)
  
-@@ -108,6 +145,9 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+@@ -108,6 +133,9 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
    # Reconfigure when the gem list may have changed.
    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${MRUBY_CONFIG_STRING})
  endif()
@@ -58,10 +45,10 @@ index 48b7b48..b8ecec5 100644
  idf_component_register(
    SRCS
 diff --git a/components/picoruby-esp32/build_config/xtensa-esp-femtoruby.rb b/components/picoruby-esp32/build_config/xtensa-esp-femtoruby.rb
-index eca259a..b646d7f 100644
+index eca259a6..49e17bf7 100644
 --- a/components/picoruby-esp32/build_config/xtensa-esp-femtoruby.rb
 +++ b/components/picoruby-esp32/build_config/xtensa-esp-femtoruby.rb
-@@ -24,7 +24,8 @@ MRuby::CrossBuild.new('esp32-femtoruby') do |conf|
+@@ -24,6 +24,7 @@ MRuby::CrossBuild.new('esp32-femtoruby') do |conf|
    conf.cc.defines << 'PM_ARENA_INITIAL_SIZE=2048'
    conf.cc.defines << 'PM_CONSTANT_POOL_MIN_CAPACITY=128'
    conf.cc.defines << 'USE_WIFI' if ENV['USE_WIFI']
@@ -69,9 +56,8 @@ index eca259a..b646d7f 100644
    conf.cc.defines << 'MAX_SYMBOLS_COUNT=2000' if ENV['USE_BLE']
  
    conf.femtoruby(alloc_libc: false)
-   conf.gembox 'minimum'
 diff --git a/components/picoruby-esp32/build_config/xtensa-esp-picoruby.rb b/components/picoruby-esp32/build_config/xtensa-esp-picoruby.rb
-index b374e91..16339ad 100644
+index b374e910..16339ade 100644
 --- a/components/picoruby-esp32/build_config/xtensa-esp-picoruby.rb
 +++ b/components/picoruby-esp32/build_config/xtensa-esp-picoruby.rb
 @@ -29,6 +29,7 @@ MRuby::CrossBuild.new('esp32-picoruby') do |conf|
