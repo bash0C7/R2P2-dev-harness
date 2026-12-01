@@ -93,9 +93,9 @@ module EvqVerdict
 
   HANDLE_REFUSED = /handle (\d+) holds (\d+) values Ruby has not popped; refusing newer writes/
 
-  # Flood whose rejections must be explained: every rejection is the per-handle bound
-  # (one log line naming the handle and the count), and with nothing rejected there is
-  # no such line. judge_flood still does the crash and accounting checks.
+  # Flood whose rejections must be explained: every rejection is explained by the
+  # port's 'handle N holds M values ... refusing newer writes' log line, and with nothing
+  # rejected there is no such line. judge_flood still does the crash and accounting checks.
   # The port logs from the injector task while Ruby prints on the same UART, which can
   # push a whole port line into the middle of a Ruby line. Put the Ruby line back together:
   # "[rigapp] wlat<port line>\n tin=1 t=2" becomes "<port line>\n[rigapp] wlat tin=1 t=2".
@@ -111,9 +111,9 @@ module EvqVerdict
     rejected = FLOOD_DONE.match(log)[2].to_i
     lines = log.scan(HANDLE_REFUSED)
     problems = []
-    problems << "#{rejected} writes rejected and no per-handle 'handle N holds M values' line in the log" if rejected.positive? && lines.empty?
-    problems << "#{lines.size} per-handle lines in the log with nothing rejected" if rejected.zero? && !lines.empty?
-    problems << "#{lines.size} per-handle lines, expected one per power session" if lines.size > 1
+    problems << "#{rejected} writes rejected and no 'handle N holds M values' line in the log" if rejected.positive? && lines.empty?
+    problems << "#{lines.size} 'handle N holds M values' lines in the log with nothing rejected" if rejected.zero? && !lines.empty?
+    problems << "#{lines.size} 'handle N holds M values' lines, expected at most one" if lines.size > 1
     verdict(problems, "#{result.message}, per-handle lines=#{lines.size}")
   end
 
