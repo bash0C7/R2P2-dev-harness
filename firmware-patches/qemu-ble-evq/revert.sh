@@ -15,15 +15,6 @@ if [ ! -f "$MARKER" ]; then
   exit 0
 fi
 
-if [ -s "$MARKER" ]; then
-  # Reverse line order without `tail -r`: that flag is BSD-only, and under
-  # pipefail its failure inside the Linux container aborted the revert halfway.
-  sed '1!G;h;$!d' "$MARKER" | while read -r p; do
-    if [ -n "$p" ]; then
-      git -C "$SUBMODULE" apply -R "$RIG_DIR/$p"
-    fi
-  done
-fi
 git -C "$SUBMODULE" apply -R --ignore-whitespace "$RIG_DIR/${EVQ_RADIO_STUB:-radio_stub.patch}"
 git -C "$ESP32_REPO" apply -R "$RIG_DIR/${EVQ_R2P2_PATCH:-r2p2-esp32.patch}"
 # Only what apply.sh applied: a branch that carries the catch-up keeps it.

@@ -17,19 +17,7 @@ LOGFILE="${2:?Usage: $0 <mrubyc|mruby> <logfile>}"
 BUILD_DIR="${EVQ_BUILD_DIR:-build-qemu-evq}"
 RUN_TIMEOUT="${EVQ_RUN_TIMEOUT:-420}"
 # The injector logs this once, after its last insertion (rig_injector.c).
-# The limits case (EVQ_LIMITS=1) appends a phase, so its own last line counts;
-# the power and resync cases (EVQ_POWER=1, EVQ_RESYNC=1) have no injector
-# phases, their device programs end them.
-if [ "${EVQ_LIMITS:-0}" = "1" ]; then
-  DONE_DEFAULT='\[rig\] limits done'
-elif [ "${EVQ_POWER:-0}" = "1" ]; then
-  DONE_DEFAULT='\[rigapp\] power done'
-elif [ "${EVQ_RESYNC:-0}" = "1" ]; then
-  DONE_DEFAULT='\[rigapp\] resync done'
-else
-  DONE_DEFAULT='\[rig\] wlat done'
-fi
-DONE_PATTERN="${EVQ_DONE_PATTERN:-$DONE_DEFAULT}"
+DONE_PATTERN="${EVQ_DONE_PATTERN:-\[rig\] wlat done}"
 # Extra seconds after the last inject: covers the worst legitimate RED
 # latency (~1s heartbeat) with margin, so "lost" means lost.
 GRACE_SECONDS="${EVQ_GRACE_SECONDS:-10}"
@@ -40,9 +28,6 @@ FAILURE_PATTERN='assert failed|no such vaddr|Guru Meditation|calibration efuse v
 export PICORUBY_QEMU_EVQ_RIG=1
 [ "${EVQ_FLOOD:-0}" = "1" ] && export PICORUBY_QEMU_EVQ_FLOOD=1
 [ -n "${EVQ_FLOOD_SPACING_MS:-}" ] && export PICORUBY_QEMU_EVQ_FLOOD_SPACING_MS="$EVQ_FLOOD_SPACING_MS"
-[ "${EVQ_LIMITS:-0}" = "1" ] && export PICORUBY_QEMU_EVQ_LIMITS=1
-[ "${EVQ_POWER:-0}" = "1" ] && export PICORUBY_QEMU_EVQ_POWER=1
-[ "${EVQ_RESYNC:-0}" = "1" ] && export PICORUBY_QEMU_EVQ_RESYNC=1
 
 # The port at 7529064b has the 32-slot ring and a 3-argument enqueue; the rig
 # follows whichever port it is built against (rig_injector.c, rig_enqueue).

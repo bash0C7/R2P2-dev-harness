@@ -9,7 +9,6 @@ class RigObserver < BLE
   WRITE_HANDLE = 0x42
   FLOOD_HANDLE = 0x43
   WLAT_HANDLE = 0x44
-  FLOOD_DRAIN_ON_HEARTBEAT_ONLY = false
 
   def start(timeout_ms = nil, stop_state = :no_stop)
     started_at = Machine.board_millis
@@ -28,7 +27,7 @@ class RigObserver < BLE
       end
       drain_writes
       drain_wlat
-      drain_flood unless FLOOD_DRAIN_ON_HEARTBEAT_ONLY
+      drain_flood
     end
     Machine.board_millis - started_at
   ensure
@@ -63,7 +62,6 @@ class RigObserver < BLE
   end
 
   def heartbeat_callback
-    drain_flood if FLOOD_DRAIN_ON_HEARTBEAT_ONLY
     mem_report("hb total_received=#{@flood_received}") if @flood_received > 0
   end
 

@@ -18,10 +18,6 @@ if [ -f "$MARKER" ]; then
   exit 0
 fi
 
-EXTRA_PATCHES=()
-[ "${EVQ_OOM:-0}" = "1" ] && EXTRA_PATCHES+=(oom_fault.patch)
-[ "${EVQ_OOM_RED:-0}" = "1" ] && EXTRA_PATCHES+=(oom_red.patch)
-
 # r2p2-esp32-btstack-integration (R2P2-ESP32 #135) lags the NimBLE port in PR #427:
 # it neither compiles the VM pump nor sets femtoruby up for BLE, so the link
 # fails. r2p2-esp32.patch is cut against the caught-up tree. Once the branch
@@ -49,25 +45,12 @@ if ! git -C "$ESP32_REPO" apply --check "$RIG_DIR/$R2P2_PATCH"; then
 fi
 git -C "$SUBMODULE" apply --ignore-whitespace "$RIG_DIR/${EVQ_RADIO_STUB:-radio_stub.patch}"
 git -C "$ESP32_REPO" apply "$RIG_DIR/$R2P2_PATCH"
-for p in "${EXTRA_PATCHES[@]}"; do
-  git -C "$SUBMODULE" apply "$RIG_DIR/$p"
-done
 
 cp "$RIG_DIR/rig_injector.c" "$ESP32_REPO/components/picoruby-esp32/rig_injector.c"
 cp "$RIG_DIR/rig_nimble_stubs.c" "$ESP32_REPO/components/picoruby-esp32/rig_nimble_stubs.c"
 cp "$RIG_DIR/sdkconfig.qemu_ble_evq" "$ESP32_REPO/sdkconfigs/qemu_ble_evq"
 mkdir -p "$ESP32_REPO/storage/home"
-if [ "${EVQ_LIMITS:-0}" = "1" ]; then
-  cp "$RIG_DIR/rigapp_limits.rb" "$ESP32_REPO/storage/home/app.rb"
-elif [ "${EVQ_POWER:-0}" = "1" ]; then
-  cp "$RIG_DIR/rigapp_power.rb" "$ESP32_REPO/storage/home/app.rb"
-elif [ "${EVQ_RESYNC:-0}" = "1" ]; then
-  cp "$RIG_DIR/rigapp_resync.rb" "$ESP32_REPO/storage/home/app.rb"
-elif [ "${EVQ_FLOOD_DRAIN:-}" = "hb" ]; then
-  sed 's/FLOOD_DRAIN_ON_HEARTBEAT_ONLY = false/FLOOD_DRAIN_ON_HEARTBEAT_ONLY = true/' "$RIG_DIR/rigapp.rb" > "$ESP32_REPO/storage/home/app.rb"
-else
-  cp "$RIG_DIR/rigapp.rb" "$ESP32_REPO/storage/home/app.rb"
-fi
+cp "$RIG_DIR/rigapp.rb" "$ESP32_REPO/storage/home/app.rb"
 
 # libmruby is a prebuilt archive; the gem sources just changed and the
 # rig define appeared, so force a clean rake build (idf.py won't).
@@ -77,7 +60,4 @@ if [ "$CATCHUP" = 1 ]; then
   : > "$CATCHUP_MARKER"
 fi
 : > "$MARKER"
-for p in "${EXTRA_PATCHES[@]}"; do
-  echo "$p" >> "$MARKER"
-done
-echo "[qemu-ble-evq] applied to $ESP32_REPO${EXTRA_PATCHES[*]:+ (+ ${EXTRA_PATCHES[*]})}$([ "$CATCHUP" = 1 ] && echo " (+ catch-up)")"
+echo "[qemu-ble-evq] applied to $ESP32_REPO$([ "$CATCHUP" = 1 ] && echo " (+ catch-up)")"
