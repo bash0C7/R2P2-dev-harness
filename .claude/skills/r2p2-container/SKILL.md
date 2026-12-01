@@ -41,8 +41,8 @@ EVQ_VM=mrubyc rake "container:rake[esp32:evq_green]" > <scratchpad>/evq-mrubyc.l
 ```
 
 - 1 本数分かかる。Bash の background で回す。log の redirect はホスト側なので scratchpad に書いてよい (CLAUDE.md)
-- 判定は log 末尾の `[esp32:evq_green] PASS: ...` / `FAIL: ...`。`evq_red` / `evq_oom_red` は RED が期待どおり
-- 他の evq: `evq_oom_green` / `evq_oom_red` / `evq_flood_green` / `evq_flood_paced_green` / `evq_flood_hb_green` (`rake -T esp32:evq`)
+- 判定は log 末尾の `[esp32:evq_green] PASS: ...` / `FAIL: ...`。`evq_red` は RED が期待どおり
+- 他の evq: `evq_flood_green` / `evq_flood_paced_green` (`rake -T esp32:evq`)
 
 | やりたいこと | コマンド |
 |---|---|

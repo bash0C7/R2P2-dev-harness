@@ -579,10 +579,11 @@ clone 先に依存してややこしいので配下に移した（2026-10-17）�
   - mruby/c の symbol 表が BLE の gem で溢れる。`MAX_SYMBOLS_COUNT=2000`（`USE_BLE`のとき。
     Pico 2 W と同じ値）
 
-  `apply.sh`は branch にこの 4 つが無ければ rig と一緒に当て（marker`.qemu-ble-evq-catchup`）、
+  `apply.sh`は branch にこの 4 つが無ければ rig と一緒に当て（marker に`catchup`の行を残す）、
   `revert.sh`が外す。branch に同じ変更が入れば当てずに進むので、#135 が追いついても rig 側の
   片付けは要らない。rig の外で NimBLE を build するとき（`sdkconfigs/bt_nimble`）は、同じ patch を
-  `vendor/R2P2-ESP32`に手で当てる。DualKey 既定の`esp32:build`は NimBLE を使わないので要らない
+  `vendor/R2P2-ESP32`に手で当てる。DualKey 既定の`esp32:build`は NimBLE を使わないので要らない。
+  `apply.sh`が途中で失敗したときは、marker に残した手順を`revert.sh`で戻してから終わる
 - **R2P2-ESP32 の新しい clone は target が決まっていない。** R2P2-ESP32 は`rake setup_esp32s3`
   （`idf.py set-target esp32s3`）を済ませた checkout を前提にしている。`esp32:setup`の clone の
   まま build すると idf.py は無印 ESP32 で build し、DualKey 既定の構成で
